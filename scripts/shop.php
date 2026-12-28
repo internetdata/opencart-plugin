@@ -134,6 +134,41 @@ check('one lookup an order, on the key, naming the plugin first', count($asked) 
 $tab = $go('sale/order.info', null, '&order_id=' . $vpn['order_id']);
 check('the order\'s page says what was found', str_contains($tab, 'NordVPN') && str_contains($tab, 'AS9009 M247 Europe SRL') && str_contains($tab, 'https://internetdata.io/45.83.91.1'), substr(strip_tags($tab), -600));
 
+// What staff do short of moving an order on. It is held by its status, and one not checked yet by the check still to come.
+$staff = static fn (array $order, int $to, int $override = 0): string => $go('sale/order.call', ['order_id' => $order['order_id'], 'order_status_id' => $to, 'comment' => 'A note', 'notify' => 0, 'override' => $override], '&call=history_add&store_id=0&language=en-gb&currency=USD');
+$paid = static fn (array $order): string => ask($order['jar'], 'index.php?route=extension/opencart/payment/cod.confirm&language=en-gb', null, ['X-Forwarded-For: 45.83.91.1']);
+$at = static fn (array $order): int => $status($one("SELECT order_status_id FROM oc_order WHERE order_id = $order[order_id]"));
+$pays = static fn (int $to) => $db->query("UPDATE oc_setting SET value = '$to' WHERE `key` = 'payment_cod_order_status_id'");
+$noted = $buy('45.83.91.1');
+$staff($noted, $denied);
+$paid($noted);
+check('a note on a held order doesn\'t release it', $at($noted) === $denied, $noted);
+// An order OpenCart asks for no check of yet, since its payment method leaves it at a status outside both lists.
+$unpaid = 10;
+$pays($unpaid);
+[$noted, $moved, $approved] = [$buy('45.83.91.1'), $buy('45.83.91.1'), $buy('45.83.91.1')];
+check('an order still to be paid isn\'t checked', $status($noted) === $unpaid && $noted['date_checked'] === null, $noted);
+$staff($noted, $unpaid);
+$staff($moved, $processing);
+check('one staff are first to move is checked then', $at($moved) === $denied, $moved);
+$staff($moved, $processing);
+check('and goes where they put it the second time', $at($moved) === $processing, $moved);
+$staff($approved, $processing, 1);
+$pays($pending);
+$paid($noted);
+check('a note on it doesn\'t spare it the check once it is paid', $at($noted) === $denied, $noted);
+$paid($approved);
+check('staff\'s override does', $at($approved) === $pending, $approved);
+
+foreach (['address', 'ranges', 'buyer'] as $file) {
+    require_once "/var/www/html/extension/internetdata/system/library/$file.php";
+}
+$from = static fn (array $server, array $trusted): ?string => Opencart\System\Library\Extension\Internetdata\Buyer::address($server, $trusted);
+$seen = $from(['REMOTE_ADDR' => '173.245.48.5', 'HTTP_CF_CONNECTING_IP' => '81.2.69.160'], ['173.245.48.0/20']);
+check('Cloudflare named as a trusted proxy still names the buyer', $seen === '81.2.69.160', $seen);
+$seen = $from(['REMOTE_ADDR' => '203.0.113.9'], ['203.0.113.0/24']);
+check('a trusted proxy that names nobody is no buyer', $seen === null, $seen);
+
 check('the allowed list saves', isset($save(['fraud_internetdata_allowed' => 'AS9009'])['success']));
 $point();
 $allowed = $buy('45.83.91.1');

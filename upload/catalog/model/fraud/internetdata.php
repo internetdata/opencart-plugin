@@ -15,8 +15,14 @@ class Internetdata extends \Opencart\System\Engine\Model {
         $this->db->query("INSERT INTO `" . DB_PREFIX . "internetdata_order` SET `order_id` = '" . (int)$order_id . "', `ip` = '" . $this->db->escape($ip) . "', `date_added` = NOW() ON DUPLICATE KEY UPDATE `ip` = IF(`date_checked` IS NULL, VALUES(`ip`), `ip`)");
     }
 
-    public function release(int $order_id): void {
-        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `date_released` = NOW() WHERE `order_id` = '" . (int)$order_id . "' AND `date_released` IS NULL");
+    /**
+     * Release
+     *
+     * Leaves an order to staff once they have moved it off the status it was held at. One that wasn't checked yet is theirs only if
+     * they overrode the check: a note, or a move to a status OpenCart asks for no check at, says nothing of the address.
+     */
+    public function release(int $order_id, bool $override): void {
+        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` `i` JOIN `" . DB_PREFIX . "order` `o` ON (`o`.`order_id` = `i`.`order_id`) SET `i`.`date_released` = NOW() WHERE `i`.`order_id` = '" . (int)$order_id . "' AND `i`.`date_released` IS NULL AND `o`.`order_status_id` != `i`.`order_status_id`" . ($override ? "" : " AND `i`.`date_checked` IS NOT NULL"));
     }
 
     /**
@@ -36,13 +42,9 @@ class Internetdata extends \Opencart\System\Engine\Model {
             return 0;
         }
 
-        // Staff move an order through OpenCart's own API, and the move itself releases it.
-        if (str_starts_with((string)($this->request->get['route'] ?? ''), 'api/')) {
-            return 0;
-        }
-
         if ($query->row['date_checked'] !== null) {
-            return (int)$query->row['order_status_id'];
+            // Staff move an order through OpenCart's own API, and one that was checked goes where they put it.
+            return str_starts_with((string)($this->request->get['route'] ?? ''), 'api/') ? 0 : (int)$query->row['order_status_id'];
         }
 
         $ip = (string)$query->row['ip'];

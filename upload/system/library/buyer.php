@@ -25,14 +25,14 @@ class Buyer {
             $buyer = $before;
         }
 
-        // A proxy that says nothing of who it speaks for isn't the buyer.
-        if ($buyer !== null && Address::inBlocks($buyer, $proxies)) {
-            return null;
-        }
-
         // Cloudflare names its caller here whatever the caller sent, and is never the buyer itself.
         if ($buyer !== null && Address::inBlocks($buyer, Address::blocks(Ranges::CLOUDFLARE))) {
             return Address::normalize((string)($server['HTTP_CF_CONNECTING_IP'] ?? '')) ?? Address::normalize((string)end($hops));
+        }
+
+        // A proxy that says nothing of who it speaks for isn't the buyer.
+        if ($buyer !== null && Address::inBlocks($buyer, $proxies)) {
+            return null;
         }
 
         return $buyer;

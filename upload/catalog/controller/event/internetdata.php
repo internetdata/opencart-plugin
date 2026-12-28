@@ -40,7 +40,7 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         if (str_starts_with((string)($this->request->get['route'] ?? ''), 'api/')) {
             $this->load->model('extension/internetdata/fraud/internetdata');
 
-            $this->model_extension_internetdata_fraud_internetdata->release((int)($args[0] ?? 0));
+            $this->model_extension_internetdata_fraud_internetdata->release((int)($args[0] ?? 0), !empty($args[4]));
         }
     }
 
