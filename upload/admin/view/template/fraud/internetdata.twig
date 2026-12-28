@@ -1,0 +1,155 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="float-end">
+        <button type="submit" form="form-fraud" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
+        <a href="{{ back }}" data-bs-toggle="tooltip" title="{{ button_back }}" class="btn btn-light"><i class="fa-solid fa-reply"></i></a>
+      </div>
+      <h1>{{ heading_title }}</h1>
+      <ol class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+          <li class="breadcrumb-item"><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+  <div class="container-fluid">
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-pencil"></i> {{ text_edit }}</div>
+      <div class="card-body">
+        <form id="form-fraud" action="{{ save }}" method="post" data-oc-toggle="ajax">
+          <p>{{ text_intro }}</p>
+          <p>{{ text_once }}</p>
+          <fieldset>
+            <legend>{{ text_shop }}</legend>
+            <div class="row mb-3">
+              <label for="input-key" class="col-sm-3 col-form-label">{{ entry_key }}</label>
+              <div class="col-sm-9">
+                <input type="password" name="fraud_internetdata_key" value="{{ fraud_internetdata_key }}" id="input-key" class="form-control" autocomplete="off"/>
+                <div id="error-key" class="invalid-feedback"></div>
+                <div class="form-text">{{ help_key }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label class="col-sm-3 col-form-label">{{ entry_status }}</label>
+              <div class="col-sm-9">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="fraud_internetdata_status" value="0"/>
+                  <input type="checkbox" name="fraud_internetdata_status" value="1" id="input-status" class="form-check-input"{% if fraud_internetdata_status %} checked{% endif %}/>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>{{ text_through }}</legend>
+            {% for rule in rules %}
+            <div class="row mb-3">
+              <label for="input-{{ rule.code }}" class="col-sm-3 col-form-label">{{ rule.name }}</label>
+              <div class="col-sm-9">
+                <select name="fraud_internetdata_{{ rule.code }}" id="input-{{ rule.code }}" class="form-select">
+                  <option value="0">{{ text_none }}</option>
+                  {% for order_status in order_statuses %}
+                    <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == rule.value %} selected{% endif %}>{{ order_status.name }}</option>
+                  {% endfor %}
+                </select>
+                {% if rule.help %}<div class="form-text">{{ rule.help }}</div>{% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </fieldset>
+          <fieldset>
+            <legend>{{ text_where }}</legend>
+            <div class="row mb-3">
+              <label for="input-asn" class="col-sm-3 col-form-label">{{ entry_asn }}</label>
+              <div class="col-sm-9">
+                <select name="fraud_internetdata_asn" id="input-asn" class="form-select">
+                  <option value="0">{{ text_none }}</option>
+                  {% for order_status in order_statuses %}
+                    <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == fraud_internetdata_asn %} selected{% endif %}>{{ order_status.name }}</option>
+                  {% endfor %}
+                </select>
+                <div id="error-asn" class="invalid-feedback"></div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-asns" class="col-sm-3 col-form-label">{{ entry_asns }}</label>
+              <div class="col-sm-9">
+                <textarea name="fraud_internetdata_asns" rows="3" id="input-asns" class="form-control">{{ fraud_internetdata_asns }}</textarea>
+                <div id="error-asns" class="invalid-feedback"></div>
+                <div class="form-text">{{ help_asns }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-country" class="col-sm-3 col-form-label">{{ entry_country }}</label>
+              <div class="col-sm-9">
+                <select name="fraud_internetdata_country" id="input-country" class="form-select">
+                  <option value="0">{{ text_none }}</option>
+                  {% for order_status in order_statuses %}
+                    <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == fraud_internetdata_country %} selected{% endif %}>{{ order_status.name }}</option>
+                  {% endfor %}
+                </select>
+                <div id="error-country" class="invalid-feedback"></div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-country-mode" class="col-sm-3 col-form-label">{{ entry_country_mode }}</label>
+              <div class="col-sm-9">
+                <select name="fraud_internetdata_country_mode" id="input-country-mode" class="form-select">
+                  <option value="block">{{ text_block }}</option>
+                  <option value="allow"{% if fraud_internetdata_country_mode == 'allow' %} selected{% endif %}>{{ text_allow }}</option>
+                </select>
+                <div id="error-country-mode" class="invalid-feedback"></div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-countries" class="col-sm-3 col-form-label">{{ entry_countries }}</label>
+              <div class="col-sm-9">
+                <select name="fraud_internetdata_countries[]" id="input-countries" class="form-select" size="8" multiple>
+                  {% for country in countries %}
+                    <option value="{{ country.code }}"{% if country.chosen %} selected{% endif %}>{{ country.name }}</option>
+                  {% endfor %}
+                </select>
+                <div id="error-countries" class="invalid-feedback"></div>
+                <div class="form-text">{{ help_countries }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-billing" class="col-sm-3 col-form-label">{{ entry_billing }}</label>
+              <div class="col-sm-9">
+                <select name="fraud_internetdata_billing" id="input-billing" class="form-select">
+                  <option value="0">{{ text_none }}</option>
+                  {% for order_status in order_statuses %}
+                    <option value="{{ order_status.order_status_id }}"{% if order_status.order_status_id == fraud_internetdata_billing %} selected{% endif %}>{{ order_status.name }}</option>
+                  {% endfor %}
+                </select>
+                <div id="error-billing" class="invalid-feedback"></div>
+                <div class="form-text">{{ help_billing }}</div>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>{{ entry_allowed }}</legend>
+            <div class="row mb-3">
+              <label for="input-allowed" class="col-sm-3 col-form-label">{{ entry_allowed }}</label>
+              <div class="col-sm-9">
+                <textarea name="fraud_internetdata_allowed" rows="3" id="input-allowed" class="form-control">{{ fraud_internetdata_allowed }}</textarea>
+                <div id="error-allowed" class="invalid-feedback"></div>
+                <div class="form-text">{{ help_allowed }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-proxies" class="col-sm-3 col-form-label">{{ entry_proxies }}</label>
+              <div class="col-sm-9">
+                <textarea name="fraud_internetdata_proxies" rows="3" id="input-proxies" class="form-control">{{ fraud_internetdata_proxies }}</textarea>
+                <div id="error-proxies" class="invalid-feedback"></div>
+                <div class="form-text">{{ help_proxies }}</div>
+              </div>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{{ footer }}

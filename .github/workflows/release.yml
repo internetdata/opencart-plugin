@@ -1,0 +1,28 @@
+name: Release
+
+# A v<version> tag is the release: the extension is tested and packed, and the version's CHANGELOG.md section becomes the tag's
+# GitHub Release, with internetdata.ocmod.zip on it. A re-run edits the release rather than failing on it.
+on:
+  push:
+    tags: ['v*.*.*']
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/e2e.sh
+      - name: GitHub Release from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [ "$(jq -r .version upload/install.json)" = "$v" ] || { echo "${GITHUB_REF_NAME} is not install.json's version" >&2; exit 1; }
+          awk -v v="$v" '/^## /{ if (found) exit; found = ($2 == v); next } found' CHANGELOG.md > notes.md
+          grep -q '^### ' notes.md || { echo "CHANGELOG.md has no section for ${v}" >&2; exit 1; }
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" dist/internetdata.ocmod.zip --clobber

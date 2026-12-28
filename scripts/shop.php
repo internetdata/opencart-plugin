@@ -1,0 +1,122 @@
+<?php
+// Installs the packed extension in the shop as its owner would, sets the rules, then buys as a guest from one address after another.
+// Each order has to land on the status its rule names. Run by scripts/e2e.sh, inside its container.
+const SHOP = 'http://localhost/';
+$checks = 0;
+
+function check(string $what, bool $ok, mixed $seen = null): void {
+    global $checks;
+    $checks++;
+    if (!$ok) {
+        fwrite(STDERR, "FAIL $what: " . json_encode($seen) . "\n" . shell_exec('head -12 /var/www/storage/logs/error.log 2>/dev/null'));
+        exit(1);
+    }
+}
+
+function ask(string $jar, string $url, ?array $post = null, array $headers = []): string {
+    $curl = curl_init(SHOP . $url);
+    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar, CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 20,
+        CURLOPT_USERAGENT => "Mozilla/5.0 (test)"]);
+    if ($post !== null) {
+        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($post));
+    }
+    $body = (string)curl_exec($curl);
+    curl_close($curl);
+    return $body;
+}
+
+$db = new mysqli('127.0.0.1', 'root', 'shop', 'shop');
+$one = static fn (string $sql): ?array => $db->query($sql)->fetch_assoc();
+
+// The admin: sign in, install the zip, turn the extension on.
+$admin = '/tmp/admin.jar';
+$page = ask($admin, 'admin/');
+preg_match('/login_token=([a-z0-9]+)/', $page, $login);
+$signed = json_decode(ask($admin, 'admin/index.php?route=common/login.login&login_token=' . ($login[1] ?? ''), ['username' => 'admin', 'password' => 'admin-pass-1']), true);
+preg_match('/user_token=([a-z0-9]+)/', $signed['redirect'] ?? '', $token);
+check('the admin signs in', isset($token[1]), [$signed, substr($page, 0, 300)]);
+$go = static fn (string $route, ?array $post = null, string $more = ''): string => ask($admin, "admin/index.php?route=$route&user_token=$token[1]$more", $post);
+$listed = $go('marketplace/installer') . $go('marketplace/installer.list');
+$install = $one("SELECT * FROM oc_extension_install WHERE code = 'internetdata'");
+check('the installer lists the zip', $install !== null && $install['version'] === '1.0.0', [$install, substr(strip_tags($listed), -500), glob('/var/www/storage/marketplace/*')]);
+$done = $go('marketplace/installer.install', null, '&extension_install_id=' . $install['extension_install_id']);
+check('the zip installs', is_file('/var/www/html/extension/internetdata/install.json'), $done);
+$done = $go('extension/fraud.install', null, '&extension=internetdata&code=internetdata');
+check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '2', $done);
+$page = $go('extension/internetdata/fraud/internetdata');
+check('its settings page is drawn', str_contains($page, 'InternetData Order Check') && str_contains($page, 'A residential proxy') && str_contains($page, '>Germany<') && !str_contains($page, 'entry_') && !str_contains($page, 'help_'), substr(strip_tags($page), 0, 600));
+
+[$pending, $processing, $denied, $reversed] = [1, 2, 8, 12];
+$settings = [
+    'fraud_internetdata_key' => 'test-key', 'fraud_internetdata_status' => 1, 'fraud_internetdata_vpn' => $denied, 'fraud_internetdata_hosting' => $reversed,
+    'fraud_internetdata_country' => $reversed, 'fraud_internetdata_country_mode' => 'block', 'fraud_internetdata_countries' => ['DE'],
+    'fraud_internetdata_asns' => '', 'fraud_internetdata_allowed' => '', 'fraud_internetdata_proxies' => ''
+];
+$save = static fn (array $changed): array => json_decode($go('extension/internetdata/fraud/internetdata.save', $changed + $settings), true) ?? [];
+check('a line that means nothing is refused', isset($save(['fraud_internetdata_allowed' => "203.0.113.7\nmy office"])['error']['allowed']));
+check('no key, no check', isset($save(['fraud_internetdata_key' => ''])['error']['key']));
+$point = static function () use ($db): void {
+    $db->query("DELETE FROM oc_setting WHERE `key` = 'fraud_internetdata_api'");
+    $db->query("INSERT INTO oc_setting SET store_id = 0, code = 'fraud_internetdata', `key` = 'fraud_internetdata_api', value = 'http://127.0.0.1:8081', serialized = 0");
+};
+check('the settings save', isset(($seen = $save([]))['success']), $seen);
+$point();
+
+// So that an order has a country it's billed to, which OpenCart's checkout leaves out unless the shop asks for it.
+$db->query("UPDATE oc_setting SET value = '1' WHERE `key` = 'config_checkout_payment_address'");
+
+// A guest's order, paid on delivery, whose request came through the proxies in $forwarded.
+$buy = static function (string $forwarded, array $headers = []) use ($one): array {
+    static $buyer = 0;
+    $jar = '/tmp/buyer' . ++$buyer . '.jar';
+    @unlink($jar);
+    $from = ["X-Forwarded-For: $forwarded", ...$headers];
+    $ask = static fn (string $route, ?array $post = null): string => ask($jar, "index.php?route=$route&language=en-gb", $post, $from);
+    $ask('common/home');
+    $seen = [$ask('checkout/cart.add', ['product_id' => 40, 'quantity' => 1])];
+    preg_match('/register_token=([a-z0-9]+)/', $ask('checkout/checkout'), $token);
+    $address = ['firstname' => 'Test', 'lastname' => 'Buyer', 'company' => '', 'address_1' => '1 Test Street', 'address_2' => '', 'city' => 'London', 'postcode' => 'N1 1AA', 'country_id' => 222, 'zone_id' => 3553];
+    $post = ['account' => 0, 'customer_group_id' => 1, 'firstname' => 'Test', 'lastname' => 'Buyer', 'email' => "buyer$buyer@example.com", 'telephone' => '02000000000', 'address_match' => 0];
+    foreach ($address as $name => $value) {
+        $post["payment_$name"] = $post["shipping_$name"] = $value;
+    }
+    $seen[] = $ask('checkout/register.save&register_token=' . ($token[1] ?? ''), $post);
+    $seen[] = $ask('checkout/shipping_method.quote');
+    $seen[] = $ask('checkout/shipping_method.save', ['shipping_method' => 'flat.flat']);
+    $seen[] = $ask('checkout/payment_method.getMethods');
+    $seen[] = $ask('checkout/payment_method.save', ['payment_method' => 'cod.cod']);
+    $ask('checkout/confirm.confirm');
+    $seen[] = $ask('extension/opencart/payment/cod.confirm');
+    $order = $one('SELECT o.order_id, o.ip AS opencart_ip, o.order_status_id, i.ip, i.found, i.date_checked FROM oc_order o LEFT JOIN oc_internetdata_order i USING (order_id) ORDER BY o.order_id DESC LIMIT 1');
+    return ($order ?? []) + ['seen' => array_map(static fn (string $body): string => substr($body, 0, 160), $seen)];
+};
+$status = static fn (array $order): int => (int)($order['order_status_id'] ?? -1);
+
+$home = $buy('81.2.69.160');
+check('an ordinary order goes through', $status($home) === $pending && $home['ip'] === '81.2.69.160' && $home['date_checked'] !== null, $home);
+$vpn = $buy('45.83.91.1');
+check('a VPN gets the status of the first rule it matches', $status($vpn) === $denied && json_decode($vpn['found'], true)['matched'] === ['vpn', 'hosting'], $vpn);
+$forged = $buy('81.2.69.160, 45.83.91.1', ['CF-Connecting-IP: 81.2.69.160', 'X-Real-IP: 81.2.69.160', 'Client-IP: 81.2.69.160']);
+check('headers a buyer writes don\'t hide them', $forged['opencart_ip'] === '81.2.69.160' && $forged['ip'] === '45.83.91.1' && $status($forged) === $denied, $forged);
+$relay = $buy('104.28.1.1');
+check('a privacy relay is no hosting server', $status($relay) === $pending && $relay['date_checked'] !== null, $relay);
+$country = $buy('93.104.1.2');
+check('a country on the list', $status($country) === $reversed, $country);
+$down = $buy('8.8.4.4');
+check('an outage holds no order', $status($down) === $pending && $down['date_checked'] === null, $down);
+$spent = $buy('9.9.9.9');
+check('nor does a used-up quota, and the log says so', $status($spent) === $pending && str_contains((string)shell_exec('cat /var/www/storage/logs/error.log'), 'your quota is used up'), $spent);
+
+$asked = explode("\n", trim((string)file_get_contents('/tmp/asked')));
+check('one lookup an order, on the key, naming the plugin first', count($asked) === 7 && preg_match('/^81\.2\.69\.160 internetdata-opencart\/1\.0\.0 test-key$/', $asked[0]) === 1, $asked);
+$tab = $go('sale/order.info', null, '&order_id=' . $vpn['order_id']);
+check('the order\'s page says what was found', str_contains($tab, 'NordVPN') && str_contains($tab, 'AS9009 M247 Europe SRL') && str_contains($tab, 'https://internetdata.io/45.83.91.1'), substr(strip_tags($tab), -600));
+
+check('the allowed list saves', isset($save(['fraud_internetdata_allowed' => 'AS9009'])['success']));
+$point();
+$allowed = $buy('45.83.91.1');
+check('a network on the shop\'s list goes through', $status($allowed) === $pending, $allowed);
+$go('extension/fraud.uninstall', null, '&extension=internetdata&code=internetdata');
+check('nothing is left of it', $db->query("SHOW TABLES LIKE 'oc_internetdata_order'")->num_rows === 0 && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '0');
+echo "e2e: ok, $checks checks\n";

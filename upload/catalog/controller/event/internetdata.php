@@ -1,0 +1,45 @@
+<?php
+namespace Opencart\Catalog\Controller\Extension\Internetdata\Event;
+/**
+ * Class Internetdata
+ *
+ * Keeps the address an order is placed from as the buyer places it. OpenCart checks the order later, and that can be in a request
+ * of a payment service's own.
+ */
+class Internetdata extends \Opencart\System\Engine\Controller {
+    /**
+     * After catalog/model/checkout/order.addOrder
+     *
+     * @param array<mixed> $args
+     * @param mixed        $output the order's ID
+     */
+    public function added(string &$route, array &$args, &$output): void {
+        $this->keep((int)$output);
+    }
+
+    /**
+     * After catalog/model/checkout/order.editOrder, which the checkout calls when its buyer comes back to change something
+     *
+     * @param array<mixed> $args
+     * @param mixed        $output
+     */
+    public function edited(string &$route, array &$args, &$output): void {
+        $this->keep((int)($args[0] ?? 0));
+    }
+
+    private function keep(int $order_id): void {
+        $route = (string)($this->request->get['route'] ?? '');
+
+        // An order made in the admin or by a subscription comes from staff or from the server, never from its buyer.
+        if (!$order_id || !$this->config->get('fraud_internetdata_status') || preg_match('/^(api|cron)\/|^common\/cron/', $route)) {
+            return;
+        }
+
+        $trusted = \Opencart\System\Library\Extension\Internetdata\Rules::lines((string)$this->config->get('fraud_internetdata_proxies'));
+        $ip = \Opencart\System\Library\Extension\Internetdata\Buyer::address($_SERVER, $trusted);
+
+        $this->load->model('extension/internetdata/fraud/internetdata');
+
+        $this->model_extension_internetdata_fraud_internetdata->keepAddress($order_id, (string)$ip);
+    }
+}
