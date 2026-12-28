@@ -27,11 +27,22 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         $this->keep((int)($args[0] ?? 0));
     }
 
+    /**
+     * After catalog/model/checkout/order.deleteOrder
+     *
+     * @param array<mixed> $args
+     * @param mixed        $output
+     */
+    public function deleted(string &$route, array &$args, &$output): void {
+        $this->db->query("DELETE FROM `" . DB_PREFIX . "internetdata_order` WHERE `order_id` = '" . (int)($args[0] ?? 0) . "'");
+    }
+
     private function keep(int $order_id): void {
         $route = (string)($this->request->get['route'] ?? '');
 
-        // An order made in the admin or by a subscription comes from staff or from the server, never from its buyer.
-        if (!$order_id || !$this->config->get('fraud_internetdata_status') || preg_match('/^(api|cron)\/|^common\/cron/', $route)) {
+        // An order made in the admin or by a subscription comes from staff or from the server, never from its buyer. The cron job
+        // names no route, run by hand or by itself.
+        if (!$order_id || $route === '' || !$this->config->get('fraud_internetdata_status') || preg_match('/^(api|cron)\/|^common\/cron/', $route)) {
             return;
         }
 

@@ -25,6 +25,11 @@ class Buyer {
             $buyer = $before;
         }
 
+        // A proxy that says nothing of who it speaks for isn't the buyer.
+        if ($buyer !== null && Address::inBlocks($buyer, $proxies)) {
+            return null;
+        }
+
         // Cloudflare names its caller here whatever the caller sent, and is never the buyer itself.
         if ($buyer !== null && Address::inBlocks($buyer, Address::blocks(Ranges::CLOUDFLARE))) {
             return Address::normalize((string)($server['HTTP_CF_CONNECTING_IP'] ?? '')) ?? Address::normalize((string)end($hops));
@@ -34,6 +39,8 @@ class Buyer {
     }
 
     public static function isPublic(string $ip): bool {
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        // PHP's ranges leave out the one hosts share behind their load balancers.
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false
+            && !Address::inBlocks($ip, Address::blocks(['100.64.0.0/10']));
     }
 }

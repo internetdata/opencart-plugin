@@ -19,7 +19,8 @@ class Internetdata extends \Opencart\System\Engine\Model {
      * Check
      *
      * OpenCart calls this each time an order moves to a processing or complete status, and gives it the status this answers, 0 being
-     * none. An order is checked once, so one you have looked at and moved on is never stopped again.
+     * none. An order that matched keeps its status until staff move it, whatever a payment service says of it meanwhile, and one
+     * that staff have moved is theirs from then on.
      *
      * @param array<string, mixed> $order_info
      */
@@ -27,8 +28,19 @@ class Internetdata extends \Opencart\System\Engine\Model {
         $order_id = (int)$order_info['order_id'];
         $query = $this->db->query("SELECT * FROM `" . DB_PREFIX . "internetdata_order` WHERE `order_id` = '" . $order_id . "'");
 
-        if (!$query->num_rows || $query->row['date_checked'] !== null) {
+        if (!$query->num_rows || $query->row['date_released'] !== null) {
             return 0;
+        }
+
+        // The admin changes an order through OpenCart's own API.
+        if (str_starts_with((string)($this->request->get['route'] ?? ''), 'api/')) {
+            $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `date_released` = NOW() WHERE `order_id` = '" . $order_id . "'");
+
+            return 0;
+        }
+
+        if ($query->row['date_checked'] !== null) {
+            return (int)$query->row['order_status_id'];
         }
 
         $ip = (string)$query->row['ip'];
@@ -54,7 +66,7 @@ class Internetdata extends \Opencart\System\Engine\Model {
 
         try {
             $answer = Lookup::find(trim((string)$this->config->get('fraud_internetdata_key')), $ip, (string)$this->config->get('fraud_internetdata_api'));
-        } catch (\RuntimeException $e) {
+        } catch (\Throwable $e) {
             // An outage or a used-up quota never holds an order.
             $this->log->write('InternetData: order ' . $order_id . ' couldn\'t be checked: ' . $e->getMessage());
 
@@ -72,8 +84,10 @@ class Internetdata extends \Opencart\System\Engine\Model {
             'network' => (string)($answer['asn']['name'] ?? '')
         ];
 
-        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `found` = '" . $this->db->escape(json_encode($found)) . "', `date_checked` = NOW() WHERE `order_id` = '" . $order_id . "'");
+        $status = $matched ? (int)reset($matched) : 0;
 
-        return $matched ? (int)reset($matched) : 0;
+        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `found` = '" . $this->db->escape(json_encode($found)) . "', `order_status_id` = '" . $status . "', `date_checked` = NOW() WHERE `order_id` = '" . $order_id . "'");
+
+        return $status;
     }
 }

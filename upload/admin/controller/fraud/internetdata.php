@@ -49,6 +49,10 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         $data['countries'] = [];
 
         foreach ($this->model_localisation_country->getCountries() as $country) {
+            if (in_array($country['iso_code_2'], Rules::NEVER_ANSWERED, true)) {
+                continue;
+            }
+
             $data['countries'][] = ['code' => $country['iso_code_2'], 'name' => $country['name'], 'chosen' => in_array($country['iso_code_2'], $chosen, true)];
         }
 
@@ -78,8 +82,8 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         }
 
         // A line that can match nobody is refused as it is saved, or the shop would count on it.
-        foreach (['asns' => true, 'allowed' => false, 'proxies' => false] as $name => $only_asns) {
-            $invalid = Rules::invalid((string)($post['fraud_internetdata_' . $name] ?? ''), $only_asns);
+        foreach (['asns' => [true, false], 'allowed' => [true, true], 'proxies' => [false, true]] as $name => [$asns, $addresses]) {
+            $invalid = Rules::invalid((string)($post['fraud_internetdata_' . $name] ?? ''), $asns, $addresses);
 
             if ($invalid) {
                 $json['error'][$name] = sprintf($this->language->get('error_' . $name), implode(', ', $invalid));
@@ -111,8 +115,10 @@ class Internetdata extends \Opencart\System\Engine\Controller {
             `order_id` INT(11) NOT NULL,
             `ip` VARCHAR(45) NOT NULL,
             `found` TEXT DEFAULT NULL,
+            `order_status_id` INT(11) NOT NULL DEFAULT 0,
             `date_added` DATETIME NOT NULL,
             `date_checked` DATETIME DEFAULT NULL,
+            `date_released` DATETIME DEFAULT NULL,
             PRIMARY KEY (`order_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
 
@@ -120,11 +126,18 @@ class Internetdata extends \Opencart\System\Engine\Controller {
 
         $this->model_setting_event->deleteEventByCode('internetdata_order');
 
-        foreach (['addOrder' => 'added', 'editOrder' => 'edited'] as $method => $action) {
+        $events = [
+            'catalog/model/checkout/order.addOrder'    => 'added',
+            'catalog/model/checkout/order.editOrder'   => 'edited',
+            'catalog/model/checkout/order.deleteOrder' => 'deleted',
+            'admin/model/sale/order.deleteOrder'       => 'deleted'
+        ];
+
+        foreach ($events as $method => $action) {
             $this->model_setting_event->addEvent([
                 'code'        => 'internetdata_order',
                 'description' => 'InternetData Order Check keeps the address an order is placed from.',
-                'trigger'     => 'catalog/model/checkout/order.' . $method . '/after',
+                'trigger'     => $method . '/after',
                 'action'      => 'extension/internetdata/event/internetdata.' . $action,
                 'status'      => 1,
                 'sort_order'  => 1

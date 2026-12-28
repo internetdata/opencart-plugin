@@ -31,8 +31,6 @@ class Lookup {
         $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $error = curl_error($curl);
 
-        curl_close($curl);
-
         $answer = is_string($body) ? json_decode($body, true) : null;
 
         if ($status !== 200 || !is_array($answer)) {

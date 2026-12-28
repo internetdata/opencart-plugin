@@ -1,10 +1,10 @@
 <table class="table table-bordered">
   <tbody>
     <tr><td class="w-25">{{ text_matched }}</td><td>{% if matched %}{{ matched|join(', ') }}{% else %}{{ text_nothing }}{% endif %}</td></tr>
-    <tr><td>{{ text_ip }}</td><td>{{ ip }}</td></tr>
-    {% if country %}<tr><td>{{ text_country }}</td><td>{{ country }}</td></tr>{% endif %}
-    {% if network %}<tr><td>{{ text_network }}</td><td>{{ network }}</td></tr>{% endif %}
-    {% if vpn %}<tr><td>{{ text_vpn }}</td><td>{{ vpn }}</td></tr>{% endif %}
+    <tr><td>{{ text_ip }}</td><td>{{ ip|escape }}</td></tr>
+    {% if country %}<tr><td>{{ text_country }}</td><td>{{ country|escape }}</td></tr>{% endif %}
+    {% if network %}<tr><td>{{ text_network }}</td><td>{{ network|escape }}</td></tr>{% endif %}
+    {% if vpn %}<tr><td>{{ text_vpn }}</td><td>{{ vpn|escape }}</td></tr>{% endif %}
   </tbody>
 </table>
 <a href="{{ more }}" target="_blank" rel="noopener">{{ text_more }}</a>

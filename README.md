@@ -29,7 +29,7 @@ It takes OpenCart 4.1, on PHP 8.1 or later.
 ## How it works
 
 - **When.** OpenCart asks its anti-fraud extensions about an order as it moves to a processing or complete status, which for most payment methods is as it's placed. The two lists are under **System** > **Settings** > **Option**.
-- **Once.** Each order is checked once. When you've looked at one and moved it on, it stays there.
+- **Until you decide.** An order that matches keeps the status you chose, even if the payment service reports it as paid afterwards. When you've looked at it and moved it on, it stays where you put it.
 - **Which orders.** The ones a buyer places. Orders you make in the admin, a subscription's renewals and orders of customers you marked as safe aren't checked.
 - **Several rules.** An order that matches more than one gets the status of the first on the settings page.
 - **On the order's page.** A tab says what matched, with the address, the country, the network and the VPN's name.
@@ -40,7 +40,7 @@ It takes OpenCart 4.1, on PHP 8.1 or later.
 
 ## What it sends
 
-For each order, the buyer's IP address, with your key, to `https://api.internetdata.io`, naming `internetdata-opencart/<version>` in the User-Agent. Nothing else about the buyer or the order leaves your shop. Our privacy policy is at [internetdata.io/privacy](https://internetdata.io/privacy?utm_source=readme&utm_medium=referral&utm_campaign=opencart-plugin), and questions go to support@internetdata.io.
+For each order, the buyer's IP address, with your key, to `https://api.internetdata.io`, naming `internetdata-opencart/<version>` in the User-Agent. Nothing else about the buyer or the order leaves your shop. What was found stays in your shop's database with the order, and goes when you delete the order. Our privacy policy is at [internetdata.io/privacy](https://internetdata.io/privacy?utm_source=readme&utm_medium=referral&utm_campaign=opencart-plugin), and questions go to support@internetdata.io.
 
 ## Development
 

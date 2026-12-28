@@ -17,8 +17,12 @@ class Rules {
     private const PART_OF = [
         'AS' => 'US', 'GU' => 'US', 'MP' => 'US', 'PR' => 'US', 'VI' => 'US', 'BL' => 'FR', 'GF' => 'FR', 'GP' => 'FR',
         'MF' => 'FR', 'MQ' => 'FR', 'NC' => 'FR', 'PF' => 'FR', 'PM' => 'FR', 'RE' => 'FR', 'WF' => 'FR', 'YT' => 'FR',
-        'GG' => 'GB', 'IM' => 'GB', 'JE' => 'GB', 'AX' => 'FI', 'BQ' => 'NL', 'SJ' => 'NO'
+        'GG' => 'GB', 'IM' => 'GB', 'JE' => 'GB', 'AX' => 'FI', 'BQ' => 'NL', 'SJ' => 'NO',
+        'IC' => 'ES', 'AC' => 'SH', 'TA' => 'SH'
     ];
+
+    /** On OpenCart's list of countries and in no answer, so a rule on one would never match. */
+    public const NEVER_ANSWERED = ['AN', 'IC', 'AC', 'TA'];
 
     /**
      * Every rule the order matches, in the settings page's order, each with the order status it leads to.
@@ -81,13 +85,13 @@ class Rules {
     }
 
     /**
-     * The entries that are neither an address, a range nor an AS number.
+     * The entries that are none of what the setting takes.
      *
      * @return list<string>
      */
-    public static function invalid(string $list, bool $only_asns = false): array {
-        return array_values(array_filter(self::lines($list), static function (string $entry) use ($only_asns): bool {
-            return self::asns($entry) === [] && ($only_asns || Address::block($entry) === null);
+    public static function invalid(string $list, bool $takes_asns, bool $takes_addresses): array {
+        return array_values(array_filter(self::lines($list), static function (string $entry) use ($takes_asns, $takes_addresses): bool {
+            return !($takes_asns && self::asns($entry) !== []) && !($takes_addresses && Address::block($entry) !== null);
         }));
     }
 

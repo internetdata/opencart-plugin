@@ -43,7 +43,7 @@ check('the installer lists the zip', $install !== null && $install['version'] ==
 $done = $go('marketplace/installer.install', null, '&extension_install_id=' . $install['extension_install_id']);
 check('the zip installs', is_file('/var/www/html/extension/internetdata/install.json'), $done);
 $done = $go('extension/fraud.install', null, '&extension=internetdata&code=internetdata');
-check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '2', $done);
+check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '4', $done);
 $page = $go('extension/internetdata/fraud/internetdata');
 check('its settings page is drawn', str_contains($page, 'InternetData Order Check') && str_contains($page, 'A residential proxy') && str_contains($page, '>Germany<') && !str_contains($page, 'entry_') && !str_contains($page, 'help_'), substr(strip_tags($page), 0, 600));
 
@@ -55,6 +55,7 @@ $settings = [
 ];
 $save = static fn (array $changed): array => json_decode($go('extension/internetdata/fraud/internetdata.save', $changed + $settings), true) ?? [];
 check('a line that means nothing is refused', isset($save(['fraud_internetdata_allowed' => "203.0.113.7\nmy office"])['error']['allowed']));
+check('a proxy is no AS number', isset($save(['fraud_internetdata_proxies' => 'AS54113'])['error']['proxies']));
 check('no key, no check', isset($save(['fraud_internetdata_key' => ''])['error']['key']));
 $point = static function () use ($db): void {
     $db->query("DELETE FROM oc_setting WHERE `key` = 'fraud_internetdata_api'");
@@ -67,7 +68,7 @@ $point();
 $db->query("UPDATE oc_setting SET value = '1' WHERE `key` = 'config_checkout_payment_address'");
 
 // A guest's order, paid on delivery, whose request came through the proxies in $forwarded.
-$buy = static function (string $forwarded, array $headers = []) use ($one): array {
+$buy = static function (string $forwarded, array $headers = [], bool $again = false) use ($one): array {
     static $buyer = 0;
     $jar = '/tmp/buyer' . ++$buyer . '.jar';
     @unlink($jar);
@@ -88,6 +89,8 @@ $buy = static function (string $forwarded, array $headers = []) use ($one): arra
     $seen[] = $ask('checkout/payment_method.save', ['payment_method' => 'cod.cod']);
     $ask('checkout/confirm.confirm');
     $seen[] = $ask('extension/opencart/payment/cod.confirm');
+    // As a payment service's own message does, once the buyer is back in the shop.
+    $seen[] = $again ? $ask('extension/opencart/payment/cod.confirm') : '';
     $order = $one('SELECT o.order_id, o.ip AS opencart_ip, o.order_status_id, i.ip, i.found, i.date_checked FROM oc_order o LEFT JOIN oc_internetdata_order i USING (order_id) ORDER BY o.order_id DESC LIMIT 1');
     return ($order ?? []) + ['seen' => array_map(static fn (string $body): string => substr($body, 0, 160), $seen)];
 };
@@ -97,6 +100,13 @@ $home = $buy('81.2.69.160');
 check('an ordinary order goes through', $status($home) === $pending && $home['ip'] === '81.2.69.160' && $home['date_checked'] !== null, $home);
 $vpn = $buy('45.83.91.1');
 check('a VPN gets the status of the first rule it matches', $status($vpn) === $denied && json_decode($vpn['found'], true)['matched'] === ['vpn', 'hosting'], $vpn);
+$paid = $buy('45.83.91.1', [], true);
+check('a payment service\'s second message doesn\'t release it', $status($paid) === $denied, $paid);
+$told = $go('sale/order.call', ['order_id' => $paid['order_id'], 'order_status_id' => $processing, 'comment' => '', 'notify' => 0, 'override' => 0], '&call=history_add&store_id=0&language=en-gb&currency=USD');
+$now = $one("SELECT o.order_status_id, i.date_released FROM oc_order o JOIN oc_internetdata_order i USING (order_id) WHERE order_id = $paid[order_id]");
+check('staff do, and it stays where they put it', $status($now) === $processing && $now['date_released'] !== null, [$told, $now]);
+$go('sale/order.delete', ['selected' => [$paid['order_id']]]);
+check('a deleted order takes what was found with it', $one("SELECT COUNT(*) AS n FROM oc_internetdata_order WHERE order_id = $paid[order_id]")['n'] === '0');
 $forged = $buy('81.2.69.160, 45.83.91.1', ['CF-Connecting-IP: 81.2.69.160', 'X-Real-IP: 81.2.69.160', 'Client-IP: 81.2.69.160']);
 check('headers a buyer writes don\'t hide them', $forged['opencart_ip'] === '81.2.69.160' && $forged['ip'] === '45.83.91.1' && $status($forged) === $denied, $forged);
 $relay = $buy('104.28.1.1');
@@ -109,7 +119,7 @@ $spent = $buy('9.9.9.9');
 check('nor does a used-up quota, and the log says so', $status($spent) === $pending && str_contains((string)shell_exec('cat /var/www/storage/logs/error.log'), 'your quota is used up'), $spent);
 
 $asked = explode("\n", trim((string)file_get_contents('/tmp/asked')));
-check('one lookup an order, on the key, naming the plugin first', count($asked) === 7 && preg_match('/^81\.2\.69\.160 internetdata-opencart\/1\.0\.0 test-key$/', $asked[0]) === 1, $asked);
+check('one lookup an order, on the key, naming the plugin first', count($asked) === 8 && preg_match('/^81\.2\.69\.160 internetdata-opencart\/1\.0\.0 test-key$/', $asked[0]) === 1, $asked);
 $tab = $go('sale/order.info', null, '&order_id=' . $vpn['order_id']);
 check('the order\'s page says what was found', str_contains($tab, 'NordVPN') && str_contains($tab, 'AS9009 M247 Europe SRL') && str_contains($tab, 'https://internetdata.io/45.83.91.1'), substr(strip_tags($tab), -600));
 
