@@ -22,14 +22,14 @@ It takes OpenCart 4.1, on PHP 8.1 or later.
 | Placed through | A status each for Tor, a VPN, a public, residential, mobile, datacenter or ISP proxy, a hosting or cloud server, and a privacy relay. |
 | A network on your list | A status for orders from the AS numbers you list, such as `AS15169`. |
 | A country on your list | A status for orders from the countries you pick, or from any other than those. |
-| Another country than it's billed to | A status for orders whose billing address is in another country. People also travel, so pick one that lets you look first. It needs **Billing Address** on in your shop's checkout settings, which OpenCart leaves off. |
+| Another country than it's billed to | A status for orders whose billing address is in another country. People also travel, so pick one that lets you look first. It needs **Billing Address required** on, under **System** > **Settings** > **Option**, which OpenCart leaves off. |
 | Never Match | Addresses, ranges and AS numbers that no rule applies to, such as `203.0.113.7`, `2001:db8::/32` or `AS15169`. |
 | Trusted Proxies | The addresses of a load balancer or a CDN in front of your shop. Cloudflare and private addresses are known already. |
 
 ## How it works
 
 - **When.** OpenCart asks its anti-fraud extensions about an order as it moves to a processing or complete status, which for most payment methods is as it's placed. The two lists are under **System** > **Settings** > **Option**.
-- **Until you decide.** An order that matches keeps the status you chose, even if the payment service reports it as paid afterwards. When you've looked at it and moved it on, it stays where you put it.
+- **Until you decide.** An order that matches keeps the status you chose, even if the payment service reports it as paid afterwards. Once you've looked at it and moved it on, the rules leave it alone.
 - **Which orders.** The ones a buyer places. Orders you make in the admin, a subscription's renewals and orders of customers you marked as safe aren't checked.
 - **Several rules.** An order that matches more than one gets the status of the first on the settings page.
 - **On the order's page.** A tab says what matched, with the address, the country, the network and the VPN's name.

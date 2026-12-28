@@ -43,7 +43,7 @@ check('the installer lists the zip', $install !== null && $install['version'] ==
 $done = $go('marketplace/installer.install', null, '&extension_install_id=' . $install['extension_install_id']);
 check('the zip installs', is_file('/var/www/html/extension/internetdata/install.json'), $done);
 $done = $go('extension/fraud.install', null, '&extension=internetdata&code=internetdata');
-check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '4', $done);
+check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '5', $done);
 $page = $go('extension/internetdata/fraud/internetdata');
 check('its settings page is drawn', str_contains($page, 'InternetData Order Check') && str_contains($page, 'A residential proxy') && str_contains($page, '>Germany<') && !str_contains($page, 'entry_') && !str_contains($page, 'help_'), substr(strip_tags($page), 0, 600));
 
@@ -64,8 +64,10 @@ $point = static function () use ($db): void {
 check('the settings save', isset(($seen = $save([]))['success']), $seen);
 $point();
 
-// So that an order has a country it's billed to, which OpenCart's checkout leaves out unless the shop asks for it.
-$db->query("UPDATE oc_setting SET value = '1' WHERE `key` = 'config_checkout_payment_address'");
+// So that an order has a country it's billed to, which OpenCart's checkout leaves out unless the shop asks for it. A new shop has no
+// row for the setting at all.
+$db->query("DELETE FROM oc_setting WHERE `key` = 'config_checkout_payment_address'");
+$db->query("INSERT INTO oc_setting SET store_id = 0, code = 'config', `key` = 'config_checkout_payment_address', value = '1', serialized = 0");
 
 // A guest's order, paid on delivery, whose request came through the proxies in $forwarded.
 $buy = static function (string $forwarded, array $headers = [], bool $again = false) use ($one): array {
@@ -92,7 +94,7 @@ $buy = static function (string $forwarded, array $headers = [], bool $again = fa
     // As a payment service's own message does, once the buyer is back in the shop.
     $seen[] = $again ? $ask('extension/opencart/payment/cod.confirm') : '';
     $order = $one('SELECT o.order_id, o.ip AS opencart_ip, o.order_status_id, i.ip, i.found, i.date_checked FROM oc_order o LEFT JOIN oc_internetdata_order i USING (order_id) ORDER BY o.order_id DESC LIMIT 1');
-    return ($order ?? []) + ['seen' => array_map(static fn (string $body): string => substr($body, 0, 160), $seen)];
+    return ($order ?? []) + ['jar' => $jar, 'seen' => array_map(static fn (string $body): string => substr($body, 0, 160), $seen)];
 };
 $status = static fn (array $order): int => (int)($order['order_status_id'] ?? -1);
 
@@ -107,6 +109,15 @@ $now = $one("SELECT o.order_status_id, i.date_released FROM oc_order o JOIN oc_i
 check('staff do, and it stays where they put it', $status($now) === $processing && $now['date_released'] !== null, [$told, $now]);
 $go('sale/order.delete', ['selected' => [$paid['order_id']]]);
 check('a deleted order takes what was found with it', $one("SELECT COUNT(*) AS n FROM oc_internetdata_order WHERE order_id = $paid[order_id]")['n'] === '0');
+// Staff who override the check, and staff who pick a status OpenCart doesn't check for, each followed by a late payment message.
+foreach (['an order staff override' => [$processing, 1], 'one they put on another status' => [$reversed, 0]] as $what => [$to, $override]) {
+    $held = $buy('45.83.91.1');
+    $go('sale/order.call', ['order_id' => $held['order_id'], 'order_status_id' => $to, 'comment' => '', 'notify' => 0, 'override' => $override], '&call=history_add&store_id=0&language=en-gb&currency=USD');
+    $moved = $one("SELECT order_status_id FROM oc_order WHERE order_id = $held[order_id]");
+    ask($held['jar'], 'index.php?route=extension/opencart/payment/cod.confirm&language=en-gb', null, ['X-Forwarded-For: 45.83.91.1']);
+    $later = $one("SELECT order_status_id FROM oc_order WHERE order_id = $held[order_id]");
+    check("$what isn't held again", $status($held) === $denied && $status($moved) === $to && $status($later) === $pending, [$held, $moved, $later]);
+}
 $forged = $buy('81.2.69.160, 45.83.91.1', ['CF-Connecting-IP: 81.2.69.160', 'X-Real-IP: 81.2.69.160', 'Client-IP: 81.2.69.160']);
 check('headers a buyer writes don\'t hide them', $forged['opencart_ip'] === '81.2.69.160' && $forged['ip'] === '45.83.91.1' && $status($forged) === $denied, $forged);
 $relay = $buy('104.28.1.1');
@@ -119,7 +130,7 @@ $spent = $buy('9.9.9.9');
 check('nor does a used-up quota, and the log says so', $status($spent) === $pending && str_contains((string)shell_exec('cat /var/www/storage/logs/error.log'), 'your quota is used up'), $spent);
 
 $asked = explode("\n", trim((string)file_get_contents('/tmp/asked')));
-check('one lookup an order, on the key, naming the plugin first', count($asked) === 8 && preg_match('/^81\.2\.69\.160 internetdata-opencart\/1\.0\.0 test-key$/', $asked[0]) === 1, $asked);
+check('one lookup an order, on the key, naming the plugin first', count($asked) === 10 && preg_match('/^81\.2\.69\.160 internetdata-opencart\/1\.0\.0 test-key$/', $asked[0]) === 1, $asked);
 $tab = $go('sale/order.info', null, '&order_id=' . $vpn['order_id']);
 check('the order\'s page says what was found', str_contains($tab, 'NordVPN') && str_contains($tab, 'AS9009 M247 Europe SRL') && str_contains($tab, 'https://internetdata.io/45.83.91.1'), substr(strip_tags($tab), -600));
 
@@ -127,6 +138,14 @@ check('the allowed list saves', isset($save(['fraud_internetdata_allowed' => 'AS
 $point();
 $allowed = $buy('45.83.91.1');
 check('a network on the shop\'s list goes through', $status($allowed) === $pending, $allowed);
+check('the billing rule saves', isset($save(['fraud_internetdata_vpn' => 0, 'fraud_internetdata_hosting' => 0, 'fraud_internetdata_country' => 0, 'fraud_internetdata_billing' => $reversed])['success']));
+$point();
+$abroad = $buy('93.104.1.2');
+check('an order from another country than it\'s billed to', $status($abroad) === $reversed && json_decode($abroad['found'], true)['matched'] === ['billing'], $abroad);
+$jersey = $buy('212.9.0.1');
+check('Jersey is no other country than the United Kingdom', $status($jersey) === $pending && $jersey['date_checked'] !== null, $jersey);
+$same = $buy('81.2.69.160');
+check('nor is the country it\'s billed to', $status($same) === $pending && $same['date_checked'] !== null, $same);
 $go('extension/fraud.uninstall', null, '&extension=internetdata&code=internetdata');
 check('nothing is left of it', $db->query("SHOW TABLES LIKE 'oc_internetdata_order'")->num_rows === 0 && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '0');
 echo "e2e: ok, $checks checks\n";

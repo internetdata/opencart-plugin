@@ -129,6 +129,7 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         $events = [
             'catalog/model/checkout/order.addOrder'    => 'added',
             'catalog/model/checkout/order.editOrder'   => 'edited',
+            'catalog/model/checkout/order.addHistory'  => 'moved',
             'catalog/model/checkout/order.deleteOrder' => 'deleted',
             'admin/model/sale/order.deleteOrder'       => 'deleted'
         ];
@@ -136,7 +137,7 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         foreach ($events as $method => $action) {
             $this->model_setting_event->addEvent([
                 'code'        => 'internetdata_order',
-                'description' => 'InternetData Order Check keeps the address an order is placed from.',
+                'description' => 'InternetData Order Check keeps the address an order is placed from, and leaves an order alone once staff have moved it.',
                 'trigger'     => $method . '/after',
                 'action'      => 'extension/internetdata/event/internetdata.' . $action,
                 'status'      => 1,

@@ -28,6 +28,23 @@ class Internetdata extends \Opencart\System\Engine\Controller {
     }
 
     /**
+     * After catalog/model/checkout/order.addHistory
+     *
+     * OpenCart asks for no check when staff override it or pick a status that is neither processing nor complete, so an order they
+     * have moved is told from here, by the API the admin moves it through.
+     *
+     * @param array<mixed> $args
+     * @param mixed        $output
+     */
+    public function moved(string &$route, array &$args, &$output): void {
+        if (str_starts_with((string)($this->request->get['route'] ?? ''), 'api/')) {
+            $this->load->model('extension/internetdata/fraud/internetdata');
+
+            $this->model_extension_internetdata_fraud_internetdata->release((int)($args[0] ?? 0));
+        }
+    }
+
+    /**
      * After catalog/model/checkout/order.deleteOrder
      *
      * @param array<mixed> $args

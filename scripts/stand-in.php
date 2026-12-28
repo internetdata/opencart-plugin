@@ -10,6 +10,7 @@ $answers = [
     '45.83.91.1'   => ['is_vpn' => true, 'is_hosting' => true, 'vpn' => ['provider_name' => 'NordVPN']] + $place('SE', 'Sweden') + $asn(9009, 'M247 Europe SRL'),
     '104.28.1.1'   => ['is_relay' => true, 'is_hosting' => true] + $place('GB', 'United Kingdom') + $asn(13335, 'Cloudflare, Inc.'),
     '81.2.69.160'  => $place('GB', 'United Kingdom') + $asn(20712, 'Andrews & Arnold Ltd'),
+    '212.9.0.1'    => $place('JE', 'Jersey') + $asn(8680, 'Sure (Jersey) Limited'),
     '93.104.1.2'   => $place('DE', 'Germany') + $asn(8767, 'M-net Telekommunikations GmbH')
 ];
 if (!isset($answers[$ip])) {

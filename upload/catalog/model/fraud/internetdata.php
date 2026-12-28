@@ -15,6 +15,10 @@ class Internetdata extends \Opencart\System\Engine\Model {
         $this->db->query("INSERT INTO `" . DB_PREFIX . "internetdata_order` SET `order_id` = '" . (int)$order_id . "', `ip` = '" . $this->db->escape($ip) . "', `date_added` = NOW() ON DUPLICATE KEY UPDATE `ip` = IF(`date_checked` IS NULL, VALUES(`ip`), `ip`)");
     }
 
+    public function release(int $order_id): void {
+        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `date_released` = NOW() WHERE `order_id` = '" . (int)$order_id . "' AND `date_released` IS NULL");
+    }
+
     /**
      * Check
      *
@@ -32,10 +36,8 @@ class Internetdata extends \Opencart\System\Engine\Model {
             return 0;
         }
 
-        // The admin changes an order through OpenCart's own API.
+        // Staff move an order through OpenCart's own API, and the move itself releases it.
         if (str_starts_with((string)($this->request->get['route'] ?? ''), 'api/')) {
-            $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `date_released` = NOW() WHERE `order_id` = '" . $order_id . "'");
-
             return 0;
         }
 
