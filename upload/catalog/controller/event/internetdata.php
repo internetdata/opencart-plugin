@@ -64,7 +64,8 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         }
 
         $trusted = \Opencart\System\Library\Extension\Internetdata\Rules::lines((string)$this->config->get('fraud_internetdata_proxies'));
-        $ip = \Opencart\System\Library\Extension\Internetdata\Buyer::address($_SERVER, $trusted);
+        $server = ['REMOTE_ADDR' => \Opencart\System\Library\Extension\Internetdata\Buyer::connection()] + $_SERVER;
+        $ip = \Opencart\System\Library\Extension\Internetdata\Buyer::address($server, $trusted);
 
         $this->load->model('extension/internetdata/fraud/internetdata');
 

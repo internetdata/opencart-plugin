@@ -2,6 +2,7 @@
 // Installs the packed extension in the shop as its owner would, sets the rules, then buys as a guest from one address after another.
 // Each order has to land on the status its rule names. Run by scripts/e2e.sh, inside its container.
 const SHOP = 'http://localhost/';
+$version = json_decode((string)file_get_contents('zip:///dist/internetdata.ocmod.zip#install.json'), true)['version'];
 $checks = 0;
 
 function check(string $what, bool $ok, mixed $seen = null): void {
@@ -39,7 +40,7 @@ check('the admin signs in', isset($token[1]), [$signed, substr($page, 0, 300)]);
 $go = static fn (string $route, ?array $post = null, string $more = ''): string => ask($admin, "admin/index.php?route=$route&user_token=$token[1]$more", $post);
 $listed = $go('marketplace/installer') . $go('marketplace/installer.list');
 $install = $one("SELECT * FROM oc_extension_install WHERE code = 'internetdata'");
-check('the installer lists the zip', $install !== null && $install['version'] === '1.0.0', [$install, substr(strip_tags($listed), -500), glob('/var/www/storage/marketplace/*')]);
+check('the installer lists the zip', $install !== null && $install['version'] === $version, [$install, substr(strip_tags($listed), -500), glob('/var/www/storage/marketplace/*')]);
 $done = $go('marketplace/installer.install', null, '&extension_install_id=' . $install['extension_install_id']);
 check('the zip installs', is_file('/var/www/html/extension/internetdata/install.json'), $done);
 $done = $go('extension/fraud.install', null, '&extension=internetdata&code=internetdata');
@@ -84,6 +85,8 @@ $buy = static function (string $forwarded, array $headers = [], bool $again = fa
     foreach ($address as $name => $value) {
         $post["payment_$name"] = $post["shipping_$name"] = $value;
     }
+    // 4.1.0.1's checkout asks for these two under the wrong name, so nobody could buy from it by hand. It was out for a day.
+    $post += ['country_id' => $address['country_id'], 'zone_id' => $address['zone_id']];
     $seen[] = $ask('checkout/register.save&register_token=' . ($token[1] ?? ''), $post);
     $seen[] = $ask('checkout/shipping_method.quote');
     $seen[] = $ask('checkout/shipping_method.save', ['shipping_method' => 'flat.flat']);
@@ -130,7 +133,7 @@ $spent = $buy('9.9.9.9');
 check('nor does a used-up quota, and the log says so', $status($spent) === $pending && str_contains((string)shell_exec('cat /var/www/storage/logs/error.log'), 'your quota is used up'), $spent);
 
 $asked = explode("\n", trim((string)file_get_contents('/tmp/asked')));
-check('one lookup an order, on the key, naming the plugin first', count($asked) === 10 && preg_match('/^81\.2\.69\.160 internetdata-opencart\/1\.0\.0 test-key$/', $asked[0]) === 1, $asked);
+check('one lookup an order, on the key, naming the plugin first', count($asked) === 10 && $asked[0] === "81.2.69.160 internetdata-opencart/$version test-key", $asked);
 $tab = $go('sale/order.info', null, '&order_id=' . $vpn['order_id']);
 check('the order\'s page says what was found', str_contains($tab, 'NordVPN') && str_contains($tab, 'AS9009 M247 Europe SRL') && str_contains($tab, 'https://internetdata.io/45.83.91.1'), substr(strip_tags($tab), -600));
 
