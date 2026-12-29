@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.1 - 2026-12-29
+
+### Fixes
+
+- Read the buyer's address from the connection on OpenCart 4.1.0.0 to 4.1.0.3 too. Those versions put a request's `Client-IP` header in its place, so a buyer who wrote one could pass every rule ([`67409df`](https://github.com/internetdata/opencart-plugin/commit/67409df8ac4e6ce070944cfdff099c3457b7d43a), [`e20c77b`](https://github.com/internetdata/opencart-plugin/commit/e20c77b555f5d04c5829af4564585afc6964c94c))
+
 ## 1.0.0 - 2026-12-28
 
 ### Features
