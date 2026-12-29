@@ -9,7 +9,7 @@ An [OpenCart](https://www.opencart.com) extension that looks up the address each
 
 It takes OpenCart 4.1, on PHP 8.1 or later.
 
-1. Download `internetdata.ocmod.zip` from the [latest release](https://github.com/internetdata/opencart-plugin/releases/latest). On OpenCart 4.1.0.4 you can also get it from [OpenCart's marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52912), signed in to your account there. Keep its name, since OpenCart installs it under that.
+1. Download `internetdata.ocmod.zip` from [OpenCart's marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=52912), signed in to your OpenCart account, or from the [latest release](https://github.com/internetdata/opencart-plugin/releases/latest). Keep its name, since OpenCart installs it under that.
 2. In the admin, open **Extensions** > **Installer**, upload the file and press **Install**.
 3. Open **Extensions** > **Extensions**, choose **Anti-Fraud**, and press **Install** beside **InternetData Order Check**, then **Edit**.
 4. Paste your API key. Create one at [app.internetdata.io/api/keys](https://app.internetdata.io/api/keys?utm_source=readme&utm_medium=referral&utm_campaign=opencart-plugin). A free key, with no card, answers the country, the network, Tor and privacy relays. The other rules take [a paid plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=opencart-plugin) that includes them, at the volume you need.
