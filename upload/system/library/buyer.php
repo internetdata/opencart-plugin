@@ -6,12 +6,16 @@ namespace Opencart\System\Library\Extension\Internetdata;
  */
 class Buyer {
     /**
-     * The other end of the connection, as the web server gave it to PHP. OpenCart up to 4.1.0.3 writes a buyer's own Client-IP header
-     * over $_SERVER['REMOTE_ADDR'], and no script's write reaches these two. Under FastCGI the first is empty where PHP filled $_ENV
-     * before $_SERVER, which its variables_order decides.
+     * The other end of the connection. OpenCart up to 4.1.0.3 writes a buyer's own Client-IP header over it in $_SERVER, so for a
+     * request with that header it comes from where no script's write reaches. Under FastCGI the first of the two is empty where PHP
+     * filled $_ENV before $_SERVER, which its variables_order decides.
      */
-    public static function connection(): string {
-        return (string)(filter_input(INPUT_SERVER, 'REMOTE_ADDR', FILTER_UNSAFE_RAW) ?: getenv('REMOTE_ADDR') ?: ($_SERVER['REMOTE_ADDR'] ?? ''));
+    public static function connection(string $opencart): string {
+        if (version_compare($opencart, '4.1.0.4', '>=') || empty($_SERVER['HTTP_CLIENT_IP'])) {
+            return (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        }
+
+        return (string)(filter_input(INPUT_SERVER, 'REMOTE_ADDR', FILTER_UNSAFE_RAW) ?: getenv('REMOTE_ADDR'));
     }
 
     /**

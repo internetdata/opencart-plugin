@@ -171,6 +171,12 @@ $seen = $from(['REMOTE_ADDR' => '173.245.48.5', 'HTTP_CF_CONNECTING_IP' => '81.2
 check('Cloudflare named as a trusted proxy still names the buyer', $seen === '81.2.69.160', $seen);
 $seen = $from(['REMOTE_ADDR' => '203.0.113.9'], ['203.0.113.0/24']);
 check('a trusted proxy that names nobody is no buyer', $seen === null, $seen);
+// This script's own request names no connection, so all there is to read is what was written into $_SERVER.
+$_SERVER = ['REMOTE_ADDR' => '81.2.69.160', 'HTTP_CLIENT_IP' => '81.2.69.160'] + $_SERVER;
+$seen = Opencart\System\Library\Extension\Internetdata\Buyer::connection('4.1.0.3');
+check('a header is never taken for a connection the server didn\'t name', $seen === '', $seen);
+$seen = Opencart\System\Library\Extension\Internetdata\Buyer::connection('4.1.0.4');
+check('what the shop itself wrote there counts, once OpenCart leaves it alone', $seen === '81.2.69.160', $seen);
 
 check('the allowed list saves', isset($save(['fraud_internetdata_allowed' => 'AS9009'])['success']));
 $point();
