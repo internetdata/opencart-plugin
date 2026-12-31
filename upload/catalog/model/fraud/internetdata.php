@@ -44,7 +44,9 @@ class Internetdata extends \Opencart\System\Engine\Model {
 
         if ($query->row['date_checked'] !== null) {
             // Staff move an order through OpenCart's own API, and one that was checked goes where they put it.
-            return str_starts_with((string)($this->request->get['route'] ?? ''), 'api/') ? 0 : (int)$query->row['order_status_id'];
+            $history = ($this->request->get['route'] ?? '') === 'api/order' && ($this->request->get['call'] ?? '') === 'history_add';
+
+            return $history ? 0 : (int)$query->row['order_status_id'];
         }
 
         $ip = (string)$query->row['ip'];
@@ -53,13 +55,13 @@ class Internetdata extends \Opencart\System\Engine\Model {
             // Behind a proxy the shop isn't told of, every order looks like this one.
             $this->log->write('InternetData: order ' . $order_id . ' came from ' . ($ip ?: 'no address') . ', which is no buyer\'s. If a proxy stands in front of this shop, name it under Trusted Proxies.');
 
-            return 0;
+            return $this->decide($order_id);
         }
 
         $allowed = (string)$this->config->get('fraud_internetdata_allowed');
 
         if (Rules::isAllowed($ip, 0, $allowed)) {
-            return 0;
+            return $this->decide($order_id);
         }
 
         $settings = [];
@@ -74,7 +76,7 @@ class Internetdata extends \Opencart\System\Engine\Model {
             // An outage or a used-up quota never holds an order.
             $this->log->write('InternetData: order ' . $order_id . ' couldn\'t be checked: ' . $e->getMessage());
 
-            return 0;
+            return $this->decide($order_id);
         }
 
         $asn = (int)($answer['asn']['asn'] ?? 0);
@@ -90,8 +92,35 @@ class Internetdata extends \Opencart\System\Engine\Model {
 
         $status = $matched ? (int)reset($matched) : 0;
 
-        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order` SET `found` = '" . $this->db->escape(json_encode($found)) . "', `order_status_id` = '" . $status . "', `date_checked` = NOW() WHERE `order_id` = '" . $order_id . "'");
+        return $this->decide($order_id, $status, $found);
+    }
 
-        return $status;
+    /**
+     * The buyer's return and a payment message can overlap. Whichever finishes first decides for both, even if
+     * the lookup failed and the shop accepted the order. Only a successful lookup belongs on the order page.
+     *
+     * @param array<string, mixed>|null $found
+     */
+    private function decide(int $order_id, int $status = 0, ?array $found = null): int {
+        $decision = $found === null
+            ? "`date_released` = NOW()"
+            : "`date_checked` = NOW()
+                , `order_status_id` = '" . $status . "'
+                , `found` = '" . $this->db->escape(json_encode($found)) . "'";
+
+        $this->db->query("UPDATE `" . DB_PREFIX . "internetdata_order`
+            SET " . $decision . "
+            WHERE
+                `order_id` = '" . $order_id . "'
+                AND `date_checked` IS NULL
+                AND `date_released` IS NULL");
+
+        $query = $this->db->query("SELECT `order_status_id`
+            FROM `" . DB_PREFIX . "internetdata_order`
+            WHERE
+                `order_id` = '" . $order_id . "'
+                AND `date_released` IS NULL");
+
+        return (int)($query->row['order_status_id'] ?? 0);
     }
 }

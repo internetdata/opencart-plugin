@@ -97,6 +97,7 @@ class Internetdata extends \Opencart\System\Engine\Controller {
         if (!$json) {
             $this->load->model('setting/setting');
 
+            $this->registerOrderEdit();
             $this->model_setting_setting->editSetting('fraud_internetdata', $post);
 
             $json['success'] = $this->language->get('text_success');
@@ -140,6 +141,30 @@ class Internetdata extends \Opencart\System\Engine\Controller {
                 'description' => 'InternetData Order Check keeps the address an order is placed from, and leaves an order alone once staff have moved it.',
                 'trigger'     => $method . '/after',
                 'action'      => 'extension/internetdata/event/internetdata.' . $action,
+                'status'      => 1,
+                'sort_order'  => 1
+            ]);
+        }
+
+        $this->registerOrderEdit();
+    }
+
+    // Shops upgrading the files save their settings once. Uninstalling first would erase the order decisions.
+    private function registerOrderEdit(): void {
+        $trigger = 'catalog/model/checkout/order.addHistory/before';
+        $query = $this->db->query("SELECT `event_id`
+            FROM `" . DB_PREFIX . "event`
+            WHERE
+                `code` = 'internetdata_order'
+                AND `trigger` = '" . $trigger . "'");
+
+        if (!$query->num_rows) {
+            $this->load->model('setting/event');
+            $this->model_setting_event->addEvent([
+                'code'        => 'internetdata_order',
+                'description' => 'Keep an order on hold when staff edit its address.',
+                'trigger'     => $trigger,
+                'action'      => 'extension/internetdata/event/internetdata.preserve',
                 'status'      => 1,
                 'sort_order'  => 1
             ]);

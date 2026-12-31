@@ -28,6 +28,31 @@ class Internetdata extends \Opencart\System\Engine\Controller {
     }
 
     /**
+     * The order editor can send the default status or zero with an address change. Keep the saved hold before
+     * OpenCart moves the order or adjusts stock, including when that status would skip the fraud checks.
+     *
+     * @param array<mixed> $args
+     */
+    public function preserve(string &$route, array &$args): void {
+        if (($this->request->get['route'] ?? '') !== 'api/order' || ($this->request->get['call'] ?? '') !== 'confirm'
+            || !$this->config->get('fraud_internetdata_status')) {
+            return;
+        }
+
+        $order_id = (int)($args[0] ?? 0);
+        $query = $this->db->query("SELECT `order_status_id`
+            FROM `" . DB_PREFIX . "internetdata_order`
+            WHERE
+                `order_id` = '" . $order_id . "'
+                AND `date_released` IS NULL
+                AND `order_status_id` > 0");
+
+        if ($query->num_rows) {
+            $args[1] = (int)$query->row['order_status_id'];
+        }
+    }
+
+    /**
      * After catalog/model/checkout/order.addHistory
      *
      * OpenCart asks for no check when staff override it or pick a status that is neither processing nor complete, so an order they
@@ -37,7 +62,7 @@ class Internetdata extends \Opencart\System\Engine\Controller {
      * @param mixed        $output
      */
     public function moved(string &$route, array &$args, &$output): void {
-        if (str_starts_with((string)($this->request->get['route'] ?? ''), 'api/')) {
+        if (($this->request->get['route'] ?? '') === 'api/order' && ($this->request->get['call'] ?? '') === 'history_add') {
             $this->load->model('extension/internetdata/fraud/internetdata');
 
             $this->model_extension_internetdata_fraud_internetdata->release((int)($args[0] ?? 0), !empty($args[4]));

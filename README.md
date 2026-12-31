@@ -15,6 +15,14 @@ It takes OpenCart 4.1, on PHP 8.1 or later.
 4. Paste your API key. Create one at [app.internetdata.io/api/keys](https://app.internetdata.io/api/keys?utm_source=readme&utm_medium=referral&utm_campaign=opencart-plugin). A free key, with no card, answers the country, the network, Tor and privacy relays. The other rules take [a paid plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=opencart-plugin) that includes them, at the volume you need.
 5. Give each kind of order you want to look at a status, such as **Pending**, turn on **Status** and save.
 
+## Updating an existing shop
+
+Keep the extension installed. Uninstalling it deletes the records that tell the shop which orders are on hold.
+
+1. Back up your shop. Download `internetdata.ocmod.zip` from the [latest release](https://github.com/internetdata/opencart-plugin/releases/latest).
+2. Extract the contents over the files in `extension/internetdata/` on your server. You should see `extension/internetdata/install.json` alongside the `admin`, `catalog` and `system` folders.
+3. In **Extensions** > **Extensions** > **Anti-Fraud**, click **Edit** beside **InternetData Order Check** and save once. This adds the check that keeps an order on hold when you edit its address.
+
 ## Settings
 
 | Setting | What it does |
@@ -29,14 +37,14 @@ It takes OpenCart 4.1, on PHP 8.1 or later.
 ## How it works
 
 - **When.** OpenCart asks its anti-fraud extensions about an order as it moves to a processing or complete status, which for most payment methods is as it's placed. The two lists are under **System** > **Settings** > **Option**.
-- **Until you decide.** An order that matches keeps the status you chose, even if the payment service reports it as paid afterwards. Once you've looked at it and moved it on, the rules leave it alone.
+- **Until you decide.** An order that matches keeps the status you chose, even if the payment service reports it as paid afterwards. Editing the shipping address or adding a note keeps the hold in place. Change the status in the order's history to release it.
 - **Which orders.** The ones a buyer places. Orders you make in the admin, a subscription's renewals and orders of customers you marked as safe aren't checked.
 - **Several rules.** An order that matches more than one gets the status of the first on the settings page.
 - **On the order's page.** A tab says what matched, with the address, the country, the network and the VPN's name.
 - **The buyer's address.** OpenCart's own IP address field takes the first header it finds, and a buyer can write those. This extension starts from the connection, and reads a header only from a proxy it knows.
 - **Privacy relays.** A relay, such as iCloud Private Relay, is judged as a relay alone, though it runs on a hosting network.
 - **What your plan leaves out.** A rule on something your key isn't answered matches no order.
-- **Failures.** A lookup gets three seconds. If it fails, or your quota is used up, the order goes through and **System** > **Maintenance** > **Error Logs** says why.
+- **Failures.** A lookup gets three seconds. If it fails, or your quota is used up, the order goes through and **System** > **Maintenance** > **Error Logs** says why. If the payment service confirms the order again after the lookup service recovers, the order still goes through.
 
 ## What it sends
 

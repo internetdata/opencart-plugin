@@ -44,7 +44,7 @@ check('the installer lists the zip', $install !== null && $install['version'] ==
 $done = $go('marketplace/installer.install', null, '&extension_install_id=' . $install['extension_install_id']);
 check('the zip installs', is_file('/var/www/html/extension/internetdata/install.json'), $done);
 $done = $go('extension/fraud.install', null, '&extension=internetdata&code=internetdata');
-check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '5', $done);
+check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '6', $done);
 $page = $go('extension/internetdata/fraud/internetdata');
 check('its settings page is drawn', str_contains($page, 'InternetData Order Check') && str_contains($page, 'A residential proxy') && str_contains($page, '>Germany<') && !str_contains($page, 'entry_') && !str_contains($page, 'help_'), substr(strip_tags($page), 0, 600));
 
@@ -177,6 +177,49 @@ $seen = Opencart\System\Library\Extension\Internetdata\Buyer::connection('4.1.0.
 check('a header is never taken for a connection the server didn\'t name', $seen === '', $seen);
 $seen = Opencart\System\Library\Extension\Internetdata\Buyer::connection('4.1.0.4');
 check('what the shop itself wrote there counts, once OpenCart leaves it alone', $seen === '81.2.69.160', $seen);
+
+// Upgrading an existing shop replaces the files but leaves its five registered events and orders in place.
+$db->query("DELETE FROM oc_event
+    WHERE
+        code = 'internetdata_order'
+        AND `trigger` = 'catalog/model/checkout/order.addHistory/before'");
+check('the upgrade saves without uninstalling', isset($save([])['success']));
+$point();
+check('saving restores just the missing event', $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '6');
+check('the original hold survives the upgrade', $at($vpn) === $denied, $vpn);
+
+// Editing a field uses Confirm, which is separate from changing the status under History.
+$edit = [
+    'order_id' => $vpn['order_id'], 'customer_id' => 0, 'customer_group_id' => 1, 'payment_address_id' => 0, 'shipping_address_id' => 0,
+    'firstname' => 'Test', 'lastname' => 'Buyer', 'email' => 'buyer@example.com', 'telephone' => '02000000000',
+    'product' => [['product_id' => 40, 'quantity' => 1]],
+    'shipping_method' => ['name' => 'Flat Shipping Rate', 'code' => 'flat.flat', 'cost' => 5, 'tax_class_id' => 9],
+    'payment_method' => ['name' => 'Cash On Delivery', 'code' => 'cod.cod'], 'comment' => 'Please ring the bell.'
+];
+foreach (['shipping_', 'payment_'] as $prefix) {
+    $address = ['firstname' => 'Test', 'lastname' => 'Buyer', 'address_1' => '2 Test Street', 'city' => 'London', 'postcode' => 'N1 1AA', 'country_id' => 222, 'zone_id' => 3553];
+    foreach ($address as $field => $value) {
+        $edit[$prefix . $field] = $value;
+    }
+}
+$reply = $go('sale/order.call', $edit, '&call=confirm&store_id=0&language=en-gb&currency=USD');
+$after = $one("SELECT o.order_status_id, o.shipping_address_1, i.date_released
+    FROM oc_order o
+    JOIN oc_internetdata_order i USING (order_id)
+    WHERE order_id = $vpn[order_id]");
+check('editing the shipping address keeps the hold', $after['shipping_address_1'] === '2 Test Street' && $status($after) === $denied && $after['date_released'] === null, [$after, substr($reply, 0, 360)]);
+
+// No answer on the first attempt means the order proceeds. A later payment message cannot change that decision.
+$attempts = file_get_contents('/tmp/asked');
+touch('/tmp/recovered');
+$paid($down);
+check('no repeat lookup after a failed check', $at($down) === $pending && file_get_contents('/tmp/asked') === $attempts, $down);
+$race = $buy('45.83.91.8');
+check('a late error honors the result already saved for the order', $status($race) === $denied, $race);
+
+$staff($vpn, $processing, 1);
+$paid($vpn);
+check('a staff override releases the edited order', $at($vpn) === $pending, $vpn);
 
 check('the allowed list saves', isset($save(['fraud_internetdata_allowed' => 'AS9009'])['success']));
 $point();
