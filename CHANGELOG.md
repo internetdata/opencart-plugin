@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2027-01-01
+
+### Fixes
+
+- Keep an order on hold when you edit its shipping address. OpenCart took it off hold, though nobody had changed its status ([`96e6d1e`](https://github.com/internetdata/opencart-plugin/commit/96e6d1e442e2472564fd19b3712501fa663402e9), [`5c3f946`](https://github.com/internetdata/opencart-plugin/commit/5c3f9469ffc6f23ec93a137ab49e66c118776ead))
+- Use the first decision the shop saved when two payment confirmations arrive for the same order. The second could hold an order already accepted, or let a held one through ([`96e6d1e`](https://github.com/internetdata/opencart-plugin/commit/96e6d1e442e2472564fd19b3712501fa663402e9))
+
+### Updating
+
+Leave the extension installed so you keep your order records. Copy the contents of the zip over `extension/internetdata/`, reload PHP, then open InternetData Order Check under Anti-Fraud and save your settings once.
+
 ## 1.0.1 - 2026-12-29
 
 ### Fixes
