@@ -1,7 +1,7 @@
 {
     "name": "InternetData Order Check",
     "description": "Checks where each order is placed from and gives it the order status you choose when it comes through a VPN, a proxy or Tor, or from some countries.",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "author": "InternetData",
     "link": "https://internetdata.io"
 }

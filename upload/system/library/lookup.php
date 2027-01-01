@@ -4,7 +4,7 @@ namespace Opencart\System\Library\Extension\Internetdata;
  * One lookup of the InternetData API.
  */
 class Lookup {
-    public const VERSION = '1.0.2';
+    public const VERSION = '1.1.0';
 
     private const API = 'https://api.internetdata.io';
 

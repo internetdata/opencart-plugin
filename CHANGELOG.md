@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.0 - 2027-01-01
+
+### Features
+
+- Turn on **Skip proxy checks on carrier networks** under **Placed through** when shoppers share an IP address with a proxy. This also skips proxies on a carrier’s home connections. The setting starts off. ([`b8eda52`](https://github.com/internetdata/opencart-plugin/commit/b8eda52ed6dbd5064518cd15beedf4d29d71cfc9))
+
+### Fixes
+
+- The hosting rule no longer catches orders from a VPN. Select the VPN rule to keep checking those orders. ([`b8eda52`](https://github.com/internetdata/opencart-plugin/commit/b8eda52ed6dbd5064518cd15beedf4d29d71cfc9))
+
 ## 1.0.2 - 2027-01-01
 
 ### Fixes
