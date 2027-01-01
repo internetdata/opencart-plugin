@@ -56,6 +56,7 @@ $_['help_proxies']       = 'If a load balancer or a CDN stands in front of your 
 // Error
 $_['error_warning']      = 'Warning: Please check the form carefully for errors!';
 $_['error_permission']   = 'Warning: You do not have permission to modify InternetData Order Check!';
+$_['error_install']      = 'Install InternetData Order Check before saving its settings.';
 $_['error_key']          = 'An API key is required to turn the check on!';
 $_['error_asns']         = 'Not an AS number: %s';
 $_['error_allowed']      = 'Not an address, a range or an AS number: %s';

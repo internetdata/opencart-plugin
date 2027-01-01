@@ -28,27 +28,41 @@ class Internetdata extends \Opencart\System\Engine\Controller {
     }
 
     /**
-     * The order editor can send the default status or zero with an address change. Keep the saved hold before
-     * OpenCart moves the order or adjusts stock, including when that status would skip the fraud checks.
+     * The editor voids the order before it saves the new address. Remember the current status for this request.
+     * A payment service may have refunded the order since it was held.
      *
      * @param array<mixed> $args
      */
-    public function preserve(string &$route, array &$args): void {
+    public function remember(string &$route, array &$args): void {
         if (($this->request->get['route'] ?? '') !== 'api/order' || ($this->request->get['call'] ?? '') !== 'confirm'
             || !$this->config->get('fraud_internetdata_status')) {
             return;
         }
 
         $order_id = (int)($args[0] ?? 0);
-        $query = $this->db->query("SELECT `order_status_id`
-            FROM `" . DB_PREFIX . "internetdata_order`
+        $query = $this->db->query("SELECT o.`order_status_id`
+            FROM `" . DB_PREFIX . "internetdata_order` i
+            JOIN `" . DB_PREFIX . "order` o ON o.`order_id` = i.`order_id`
             WHERE
-                `order_id` = '" . $order_id . "'
-                AND `date_released` IS NULL
-                AND `order_status_id` > 0");
+                i.`order_id` = '" . $order_id . "'
+                AND i.`date_released` IS NULL
+                AND i.`order_status_id` > 0");
 
         if ($query->num_rows) {
-            $args[1] = (int)$query->row['order_status_id'];
+            $this->config->set('internetdata_edit_status_' . $order_id, (int)$query->row['order_status_id']);
+        }
+    }
+
+    /**
+     * Confirm can supply zero or the default status. Restore the status before OpenCart adjusts stock.
+     *
+     * @param array<mixed> $args
+     */
+    public function preserve(string &$route, array &$args): void {
+        $remembered = 'internetdata_edit_status_' . (int)($args[0] ?? 0);
+
+        if ($this->config->has($remembered)) {
+            $args[1] = (int)$this->config->get($remembered);
         }
     }
 

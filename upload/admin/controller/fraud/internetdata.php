@@ -94,10 +94,13 @@ class Internetdata extends \Opencart\System\Engine\Controller {
             $json['error']['warning'] = $this->language->get('error_warning');
         }
 
+        if (!$json && !$this->registerOrderEdit()) {
+            $json['error']['warning'] = $this->language->get('error_install');
+        }
+
         if (!$json) {
             $this->load->model('setting/setting');
 
-            $this->registerOrderEdit();
             $this->model_setting_setting->editSetting('fraud_internetdata', $post);
 
             $json['success'] = $this->language->get('text_success');
@@ -150,25 +153,38 @@ class Internetdata extends \Opencart\System\Engine\Controller {
     }
 
     // Shops upgrading the files save their settings once. Uninstalling first would erase the order decisions.
-    private function registerOrderEdit(): void {
-        $trigger = 'catalog/model/checkout/order.addHistory/before';
-        $query = $this->db->query("SELECT `event_id`
+    private function registerOrderEdit(): bool {
+        $query = $this->db->query("SELECT `trigger`
             FROM `" . DB_PREFIX . "event`
-            WHERE
-                `code` = 'internetdata_order'
-                AND `trigger` = '" . $trigger . "'");
+            WHERE `code` = 'internetdata_order'");
+        $installed = array_column($query->rows, 'trigger');
 
-        if (!$query->num_rows) {
-            $this->load->model('setting/event');
-            $this->model_setting_event->addEvent([
-                'code'        => 'internetdata_order',
-                'description' => 'Keep an order on hold when staff edit its address.',
-                'trigger'     => $trigger,
-                'action'      => 'extension/internetdata/event/internetdata.preserve',
-                'status'      => 1,
-                'sort_order'  => 1
-            ]);
+        // Someone may have uninstalled the extension since the settings page was opened.
+        if (!in_array('catalog/model/checkout/order.addOrder/after', $installed, true)) {
+            return false;
         }
+
+        $events = [
+            'catalog/model/checkout/order.editOrder/before'  => 'remember',
+            'catalog/model/checkout/order.addHistory/before' => 'preserve'
+        ];
+
+        $this->load->model('setting/event');
+
+        foreach ($events as $trigger => $action) {
+            if (!in_array($trigger, $installed, true)) {
+                $this->model_setting_event->addEvent([
+                    'code'        => 'internetdata_order',
+                    'description' => 'Keep the order status when staff edit an address.',
+                    'trigger'     => $trigger,
+                    'action'      => 'extension/internetdata/event/internetdata.' . $action,
+                    'status'      => 1,
+                    'sort_order'  => 1
+                ]);
+            }
+        }
+
+        return true;
     }
 
     public function uninstall(): void {

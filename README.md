@@ -21,7 +21,8 @@ Keep the extension installed. Uninstalling it deletes the records that tell the 
 
 1. Back up your shop. Download `internetdata.ocmod.zip` from the [latest release](https://github.com/internetdata/opencart-plugin/releases/latest).
 2. Extract the contents over the files in `extension/internetdata/` on your server. You should see `extension/internetdata/install.json` alongside the `admin`, `catalog` and `system` folders.
-3. In **Extensions** > **Extensions** > **Anti-Fraud**, click **Edit** beside **InternetData Order Check** and save once. This adds the check that keeps an order on hold when you edit its address.
+3. Reload PHP or clear its opcode cache so the shop uses the new files.
+4. In **Extensions** > **Extensions** > **Anti-Fraud**, click **Edit** beside **InternetData Order Check** and save once. This adds the check that keeps an order on hold when you edit its address.
 
 ## Settings
 

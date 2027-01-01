@@ -44,7 +44,7 @@ check('the installer lists the zip', $install !== null && $install['version'] ==
 $done = $go('marketplace/installer.install', null, '&extension_install_id=' . $install['extension_install_id']);
 check('the zip installs', is_file('/var/www/html/extension/internetdata/install.json'), $done);
 $done = $go('extension/fraud.install', null, '&extension=internetdata&code=internetdata');
-check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '6', $done);
+check('the extension installs', str_contains($done, 'success') && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '7', $done);
 $page = $go('extension/internetdata/fraud/internetdata');
 check('its settings page is drawn', str_contains($page, 'InternetData Order Check') && str_contains($page, 'A residential proxy') && str_contains($page, '>Germany<') && !str_contains($page, 'entry_') && !str_contains($page, 'help_'), substr(strip_tags($page), 0, 600));
 
@@ -182,10 +182,10 @@ check('what the shop itself wrote there counts, once OpenCart leaves it alone', 
 $db->query("DELETE FROM oc_event
     WHERE
         code = 'internetdata_order'
-        AND `trigger` = 'catalog/model/checkout/order.addHistory/before'");
+        AND `trigger` IN ('catalog/model/checkout/order.addHistory/before', 'catalog/model/checkout/order.editOrder/before')");
 check('the upgrade saves without uninstalling', isset($save([])['success']));
 $point();
-check('saving restores just the missing event', $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '6');
+check('saving restores just the two missing events', $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '7');
 check('the original hold survives the upgrade', $at($vpn) === $denied, $vpn);
 
 // Editing a field uses Confirm, which is separate from changing the status under History.
@@ -217,6 +217,16 @@ check('no repeat lookup after a failed check', $at($down) === $pending && file_g
 $race = $buy('45.83.91.8');
 check('a late error honors the result already saved for the order', $status($race) === $denied, $race);
 
+// A payment service can refund an order without going through the admin's History form.
+$refund = $buy('45.83.91.1');
+$pays(11);
+$paid($refund);
+$pays($pending);
+check('the payment service set the refund status', $at($refund) === 11, $refund);
+$edit['order_id'] = $refund['order_id'];
+$go('sale/order.call', $edit, '&call=confirm&store_id=0&language=en-gb&currency=USD');
+check('an address edit does not reopen a refunded order', $at($refund) === 11, $at($refund));
+
 $staff($vpn, $processing, 1);
 $paid($vpn);
 check('a staff override releases the edited order', $at($vpn) === $pending, $vpn);
@@ -235,4 +245,7 @@ $same = $buy('81.2.69.160');
 check('nor is the country it\'s billed to', $status($same) === $pending && $same['date_checked'] !== null, $same);
 $go('extension/fraud.uninstall', null, '&extension=internetdata&code=internetdata');
 check('nothing is left of it', $db->query("SHOW TABLES LIKE 'oc_internetdata_order'")->num_rows === 0 && $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '0');
+$save([]);
+check('an old settings tab cannot register events after uninstall', $one("SELECT COUNT(*) AS n FROM oc_event WHERE code = 'internetdata_order'")['n'] === '0');
+
 echo "e2e: ok, $checks checks\n";
