@@ -66,7 +66,7 @@ class Internetdata extends \Opencart\System\Engine\Model {
 
         $settings = [];
 
-        foreach ([...array_keys(Rules::SIGNALS), 'asn', 'asns', 'country', 'countries', 'country_mode', 'billing'] as $name) {
+        foreach ([...array_keys(Rules::SIGNALS), 'skip_carrier_proxies', 'asn', 'asns', 'country', 'countries', 'country_mode', 'billing'] as $name) {
             $settings[$name] = $this->config->get('fraud_internetdata_' . $name);
         }
 

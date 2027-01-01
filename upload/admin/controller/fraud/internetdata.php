@@ -56,7 +56,7 @@ class Internetdata extends \Opencart\System\Engine\Controller {
             $data['countries'][] = ['code' => $country['iso_code_2'], 'name' => $country['name'], 'chosen' => in_array($country['iso_code_2'], $chosen, true)];
         }
 
-        foreach (['key', 'country', 'country_mode', 'billing', 'asn', 'asns', 'allowed', 'proxies', 'status'] as $name) {
+        foreach (['key', 'skip_carrier_proxies', 'country', 'country_mode', 'billing', 'asn', 'asns', 'allowed', 'proxies', 'status'] as $name) {
             $data['fraud_internetdata_' . $name] = $this->config->get('fraud_internetdata_' . $name);
         }
 

@@ -57,6 +57,16 @@
               </div>
             </div>
             {% endfor %}
+            <div class="row mb-3">
+              <label for="input-skip-carrier-proxies" class="col-sm-3 col-form-label">{{ entry_skip_carrier_proxies }}</label>
+              <div class="col-sm-9">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="fraud_internetdata_skip_carrier_proxies" value="0"/>
+                  <input type="checkbox" name="fraud_internetdata_skip_carrier_proxies" value="1" id="input-skip-carrier-proxies" class="form-check-input" aria-describedby="help-skip-carrier-proxies"{% if fraud_internetdata_skip_carrier_proxies %} checked{% endif %}/>
+                </div>
+                <div id="help-skip-carrier-proxies" class="form-text">{{ help_skip_carrier_proxies }}</div>
+              </div>
+            </div>
           </fieldset>
           <fieldset>
             <legend>{{ text_where }}</legend>

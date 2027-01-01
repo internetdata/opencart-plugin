@@ -33,6 +33,7 @@ $_['entry_dcproxy']      = 'A datacenter proxy';
 $_['entry_ispproxy']     = 'An ISP proxy';
 $_['entry_hosting']      = 'A hosting or cloud server';
 $_['entry_relay']        = 'A privacy relay';
+$_['entry_skip_carrier_proxies'] = 'Skip proxy checks on carrier networks';
 $_['entry_country']      = 'A country on your list';
 $_['entry_country_mode'] = 'The rule is for';
 $_['entry_countries']    = 'Countries';
@@ -45,7 +46,8 @@ $_['entry_status']       = 'Status';
 
 // Help
 $_['help_key']           = 'Create one at app.internetdata.io, free and with no card. A free key answers the country, the network, Tor and privacy relays. The other rules need a paid plan that includes them, and until then they match nothing.';
-$_['help_hosting']       = 'Bots and scripts, mostly.';
+$_['help_hosting']       = 'This skips VPNs and privacy relays. Pick a status for each of those separately.';
+$_['help_skip_carrier_proxies'] = 'Many phones can share one IP address with a proxy. This also skips proxies on home connections the carrier provides.';
 $_['help_relay']         = 'Many iPhone shoppers have iCloud Private Relay on, so most shops leave these alone.';
 $_['help_countries']     = 'Hold Ctrl, or Command on a Mac, to choose several.';
 $_['help_billing']       = 'People also travel, so pick a status that lets you look first. It matches nothing unless your checkout asks for a billing address, which is a setting of your shop.';

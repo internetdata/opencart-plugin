@@ -29,6 +29,7 @@ Keep the extension installed. Uninstalling it deletes the records that tell the 
 | Setting | What it does |
 |---|---|
 | Placed through | A status each for Tor, a VPN, a public, residential, mobile, datacenter or ISP proxy, a hosting or cloud server, and a privacy relay. |
+| Skip proxy checks on carrier networks | Many phones can share one IP address with a proxy. Turn this on to skip all five proxy rules when InternetData identifies a carrier network. That can include home connections too. The other rules still apply. This is off by default. |
 | A network on your list | A status for orders from the AS numbers you list, such as `AS15169`. |
 | A country on your list | A status for orders from the countries you pick, or from any other than those. |
 | Another country than it's billed to | A status for orders whose billing address is in another country. People also travel, so pick one that lets you look first. It needs **Billing Address required** on, under **System** > **Settings** > **Option**, which OpenCart leaves off. |
@@ -43,7 +44,7 @@ Keep the extension installed. Uninstalling it deletes the records that tell the 
 - **Several rules.** An order that matches more than one gets the status of the first on the settings page.
 - **On the order's page.** A tab says what matched, with the address, the country, the network and the VPN's name.
 - **The buyer's address.** OpenCart's own IP address field takes the first header it finds, and a buyer can write those. This extension starts from the connection, and reads a header only from a proxy it knows.
-- **Privacy relays.** A relay, such as iCloud Private Relay, is judged as a relay alone, though it runs on a hosting network.
+- **VPNs and privacy relays.** The hosting rule skips VPNs and privacy relays. Give them their own statuses under **Placed through**. The proxy rules also skip relays such as iCloud Private Relay.
 - **What your plan leaves out.** A rule on something your key isn't answered matches no order.
 - **Failures.** A lookup gets three seconds. If it fails, or your quota is used up, the order goes through and **System** > **Maintenance** > **Error Logs** says why. If the payment service confirms the order again after the lookup service recovers, the order still goes through.
 

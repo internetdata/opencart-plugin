@@ -10,8 +10,7 @@ class Rules {
         'dcproxy' => 'is_dcproxy', 'ispproxy' => 'is_ispproxy', 'hosting' => 'is_hosting', 'relay' => 'is_relay'
     ];
 
-    /** A relay's own addresses are on hosting networks, and shared with proxies' users. */
-    private const NOT_FOR_RELAYS = ['hosting', 'pubproxy', 'resproxy', 'mobproxy', 'dcproxy', 'ispproxy'];
+    private const PROXIES = ['pubproxy', 'resproxy', 'mobproxy', 'dcproxy', 'ispproxy'];
 
     /** Places with a country code of their own, which an address there may give as the country they belong to. */
     private const PART_OF = [
@@ -34,14 +33,17 @@ class Rules {
      */
     public static function matched(array $answer, array $settings, string $billing): array {
         $matched = [];
+        $relay = ($answer['is_relay'] ?? null) === true;
+        $skip_hosting = $relay || ($answer['is_vpn'] ?? null) === true;
+        $skip_proxies = $relay || (!empty($settings['skip_carrier_proxies']) && ($answer['is_carrier'] ?? null) === true);
 
         foreach (self::SIGNALS as $signal => $field) {
             $status = (int)($settings[$signal] ?? 0);
             // What the key's plan doesn't answer is absent, which is not a no: it matches nothing.
             $holds = ($answer[$field] ?? null) === true;
 
-            if ($holds && ($answer['is_relay'] ?? null) === true && in_array($signal, self::NOT_FOR_RELAYS, true)) {
-                $holds = false;
+            if (($skip_hosting && $signal === 'hosting') || ($skip_proxies && in_array($signal, self::PROXIES, true))) {
+                continue;
             }
 
             if ($status && $holds) {
